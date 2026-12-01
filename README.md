@@ -1,4 +1,5 @@
 # chat
+# **Merci de ne pas l'utiliser ceci est en cours de construction**
 
 L'interface de chat de SparksLyse AI, le modèle de langue open source de la [SparksLyse Community](https://github.com/SparksLyse-Community). L'ergonomie s'inspire de [LibreChat](https://github.com/LibreChat-AI/LibreChat/).
 
