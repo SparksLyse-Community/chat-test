@@ -51,8 +51,19 @@ function ContextGauge({ used, budget, dropped }: { used: number; budget: number;
   );
 }
 
+function useHour() {
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    // Met à jour la salutation si la page reste ouverte au passage de 18 h.
+    const id = setInterval(() => setHour(new Date().getHours()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return hour;
+}
+
 function Welcome({ onPick }: { onPick: (text: string) => void }) {
   const { t } = useI18n();
+  const hour = useHour();
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-4 text-center">
       <img
@@ -60,7 +71,7 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
         alt=""
         className="h-20 w-20 drop-shadow-[0_0_24px_rgba(245,154,58,0.45)]"
       />
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight">{t.welcomeTitle}</h1>
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight">{t.welcomeTitle(hour)}</h1>
       <p className="mt-2 max-w-md text-zinc-500">{t.welcomeText}</p>
       <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
         {t.suggestions.map((s) => (

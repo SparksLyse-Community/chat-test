@@ -24,7 +24,8 @@ const dict = {
     language: "Langue",
     model: "Modèle",
     soon: "bientôt",
-    welcomeTitle: "Bonjour, je suis SparksLyse",
+    // Bonjour de 5 h à 18 h, Bonsoir le reste du temps.
+    welcomeTitle: (hour: number) => `${hour >= 5 && hour < 18 ? "Bonjour" : "Bonsoir"}, je suis SparksLyse`,
     welcomeText:
       "Un petit modèle de langue open source, entraîné from scratch par la communauté. Il parle français et anglais.",
     suggestions: [
@@ -90,7 +91,8 @@ const dict = {
     language: "Language",
     model: "Model",
     soon: "soon",
-    welcomeTitle: "Hi, I'm SparksLyse",
+    welcomeTitle: (hour: number) =>
+      `${hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening"}, I'm SparksLyse`,
     welcomeText:
       "A small open source language model, trained from scratch by the community. It speaks French and English.",
     suggestions: [
