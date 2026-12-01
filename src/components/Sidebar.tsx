@@ -1,5 +1,6 @@
-import { Check, Info, Languages, MessageSquarePlus, Moon, Pencil, Search, Sun, Trash2, X } from "lucide-react";
+import { Check, Cross, Gears, Info, Pen, PenAlt, Search, Trash } from "@getpapillon/papicons";
 import { useMemo, useState } from "react";
+import { LINKS } from "../config";
 import { useI18n } from "../i18n";
 import type { Conversation } from "../types";
 
@@ -7,14 +8,13 @@ type Props = {
   conversations: Conversation[];
   activeId: string | null;
   open: boolean;
-  dark: boolean;
   onClose: () => void;
   onNew: () => void;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
   onAbout: () => void;
-  onToggleTheme: () => void;
+  onSettings: () => void;
 };
 
 function Item({
@@ -56,7 +56,7 @@ function Item({
           autoFocus
         />
         <button type="submit" aria-label={t.rename} className="p-0.5">
-          <Check size={14} />
+          <Check size={18} />
         </button>
       </form>
     );
@@ -82,7 +82,7 @@ function Item({
           }}
           className="rounded p-1 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
         >
-          <Pencil size={14} />
+          <Pen size={18} />
         </button>
         <button
           type="button"
@@ -91,7 +91,7 @@ function Item({
           onClick={() => confirm(t.confirmDelete) && onDelete()}
           className="rounded p-1 text-zinc-500 hover:text-red-600"
         >
-          <Trash2 size={14} />
+          <Trash size={18} />
         </button>
       </div>
     </div>
@@ -99,7 +99,7 @@ function Item({
 }
 
 export function Sidebar(props: Props) {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
@@ -123,11 +123,17 @@ export function Sidebar(props: Props) {
           props.open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-          <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="" className="h-8 w-8" />
-          <span className="font-semibold tracking-tight">SparksLyse</span>
+        <div className="flex items-center px-3 pt-3 pb-2">
+          <a
+            href={LINKS.website}
+            title={t.homeLink}
+            className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+          >
+            <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="" className="h-8 w-8" />
+            <span className="pr-1 font-semibold tracking-tight">SparksLyse</span>
+          </a>
           <button type="button" onClick={props.onClose} className="ml-auto p-1 md:hidden" aria-label={t.close}>
-            <X size={18} />
+            <Cross size={21} />
           </button>
         </div>
 
@@ -137,11 +143,11 @@ export function Sidebar(props: Props) {
             onClick={props.onNew}
             className="flex w-full items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:border-spark-400 hover:text-spark-600 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:text-spark-400"
           >
-            <MessageSquarePlus size={16} />
+            <PenAlt size={20} />
             {t.newChat}
           </button>
           <label className="mt-2 flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-zinc-500 focus-within:bg-zinc-100 dark:focus-within:bg-zinc-900">
-            <Search size={14} />
+            <Search size={18} />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -169,14 +175,11 @@ export function Sidebar(props: Props) {
         </nav>
 
         <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+          <button type="button" onClick={props.onSettings} className={footerBtn}>
+            <Gears size={20} /> {t.settings}
+          </button>
           <button type="button" onClick={props.onAbout} className={footerBtn}>
-            <Info size={16} /> {t.about}
-          </button>
-          <button type="button" onClick={props.onToggleTheme} className={footerBtn}>
-            {props.dark ? <Sun size={16} /> : <Moon size={16} />} {t.theme}
-          </button>
-          <button type="button" onClick={() => setLang(lang === "fr" ? "en" : "fr")} className={footerBtn}>
-            <Languages size={16} /> {lang === "fr" ? "English" : "Français"}
+            <Info size={20} /> {t.about}
           </button>
         </div>
       </aside>

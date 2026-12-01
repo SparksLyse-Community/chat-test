@@ -1,4 +1,4 @@
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp } from "@getpapillon/papicons";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 
@@ -56,7 +56,7 @@ export function Composer({ streaming, onSend, onStop, focusKey }: Props) {
             aria-label={t.stop}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
           >
-            <Square size={14} fill="currentColor" />
+            <span className="h-3 w-3 rounded-[3px] bg-current" />
           </button>
         ) : (
           <button
@@ -67,7 +67,7 @@ export function Composer({ streaming, onSend, onStop, focusKey }: Props) {
             aria-label={t.send}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-spark-600 text-white hover:bg-spark-700 disabled:bg-zinc-200 disabled:text-zinc-400 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-600"
           >
-            <ArrowUp size={18} />
+            <ArrowUp size={23} />
           </button>
         )}
       </div>

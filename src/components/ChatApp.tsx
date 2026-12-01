@@ -1,24 +1,15 @@
-import { ChevronDown, Menu } from "lucide-react";
+import { ChevronDown, Menu } from "@getpapillon/papicons";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AboutDialog } from "./components/AboutDialog";
-import { Composer } from "./components/Composer";
-import { Message } from "./components/Message";
-import { Sidebar } from "./components/Sidebar";
-import { MODELS } from "./config";
-import { useI18n } from "./i18n";
-import { buildContext } from "./lib/context";
-import { contextBudget, useChat } from "./lib/useChat";
-
-function useTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-  const toggle = () => {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("theme", next ? "dark" : "light");
-    setDark(next);
-  };
-  return { dark, toggle };
-}
+import { AboutDialog } from "./AboutDialog";
+import { Composer } from "./Composer";
+import { Message } from "./Message";
+import { SettingsDialog } from "./SettingsDialog";
+import { Sidebar } from "./Sidebar";
+import { MODELS } from "../config";
+import { I18nProvider, useI18n } from "../i18n";
+import { buildContext } from "../lib/context";
+import { useTheme } from "../lib/theme";
+import { contextBudget, useChat } from "../lib/useChat";
 
 function ModelSelect({ value, onChange, disabled }: { value: string; onChange: (id: string) => void; disabled: boolean }) {
   const { t } = useI18n();
@@ -38,7 +29,7 @@ function ModelSelect({ value, onChange, disabled }: { value: string; onChange: (
           </option>
         ))}
       </select>
-      <ChevronDown size={14} className="pointer-events-none absolute right-2 text-zinc-500" />
+      <ChevronDown size={19} className="pointer-events-none absolute right-2 text-zinc-500" />
     </label>
   );
 }
@@ -87,11 +78,20 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-export default function App() {
+export default function ChatApp() {
+  return (
+    <I18nProvider>
+      <App />
+    </I18nProvider>
+  );
+}
+
+function App() {
   const chat = useChat();
-  const { dark, toggle } = useTheme();
+  const theme = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
 
@@ -116,7 +116,6 @@ export default function App() {
         conversations={chat.conversations}
         activeId={chat.active?.id ?? null}
         open={sidebarOpen}
-        dark={dark}
         onClose={closeOnMobile}
         onNew={() => {
           chat.newChat();
@@ -129,7 +128,7 @@ export default function App() {
         onRename={chat.rename}
         onDelete={chat.remove}
         onAbout={() => setAboutOpen(true)}
-        onToggleTheme={toggle}
+        onSettings={() => setSettingsOpen(true)}
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
@@ -140,7 +139,7 @@ export default function App() {
             className="rounded-lg p-1.5 hover:bg-zinc-100 md:hidden dark:hover:bg-zinc-900"
             aria-label="Menu"
           >
-            <Menu size={20} />
+            <Menu size={25} />
           </button>
           <ModelSelect value={chat.active?.modelId ?? chat.modelId} onChange={chat.setModelId} disabled={!!chat.active} />
           <div className="ml-auto">
@@ -186,6 +185,14 @@ export default function App() {
       </main>
 
       <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        theme={theme.pref}
+        onTheme={theme.setPref}
+        conversations={chat.conversations}
+        onDeleteAll={chat.removeAll}
+      />
     </div>
   );
 }

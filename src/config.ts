@@ -1,5 +1,5 @@
 export const CHAT_API_URL: string =
-  import.meta.env.VITE_CHAT_API_URL ?? "https://marvideo.fr/lyseai-api/chat.php";
+  import.meta.env.PUBLIC_CHAT_API_URL ?? "https://marvideo.fr/lyseai-api/chat.php";
 
 export type ModelInfo = {
   id: string;

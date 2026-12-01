@@ -165,6 +165,14 @@ export function useChat() {
     [activeId, newChat],
   );
 
+  const removeAll = useCallback(() => {
+    newChat();
+    const ids = convRef.current.map((c) => c.id);
+    setConversations([]);
+    savedRef.current.clear();
+    ids.forEach((id) => void deleteConversation(id));
+  }, [newChat]);
+
   return {
     conversations,
     active,
@@ -179,5 +187,6 @@ export function useChat() {
     select,
     rename,
     remove,
+    removeAll,
   };
 }

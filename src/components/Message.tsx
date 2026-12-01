@@ -1,4 +1,4 @@
-import { Check, Copy, Pencil, RotateCcw, TriangleAlert } from "lucide-react";
+import { AlertTriangle, Check, Paper, Pen, Sparkles } from "@getpapillon/papicons";
 import { memo, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -41,7 +41,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
           onClick={() => copy(textOf(children))}
           className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-zinc-200 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
         >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
+          {copied ? <Check size={17} /> : <Paper size={17} />}
           {copied ? t.copied : t.copy}
         </button>
       </div>
@@ -138,11 +138,11 @@ export function Message({ message, isLast, streaming, onRegenerate, onEdit }: Pr
         {!editing && (
           <div className="mt-1 flex opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
             <ActionButton label={copied ? t.copied : t.copy} onClick={() => copy(message.content)}>
-              {copied ? <Check size={15} /> : <Copy size={15} />}
+              {copied ? <Check size={19} /> : <Paper size={19} />}
             </ActionButton>
             {!streaming && (
               <ActionButton label={t.edit} onClick={() => setEditing(true)}>
-                <Pencil size={15} />
+                <Pen size={19} />
               </ActionButton>
             )}
           </div>
@@ -166,7 +166,7 @@ export function Message({ message, isLast, streaming, onRegenerate, onEdit }: Pr
         ) : null}
         {message.error && (
           <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-            <TriangleAlert size={16} className="mt-0.5 shrink-0" />
+            <AlertTriangle size={20} className="mt-0.5 shrink-0" />
             <span className="break-words">
               {t.errorPrefix} {message.error}
             </span>
@@ -176,12 +176,12 @@ export function Message({ message, isLast, streaming, onRegenerate, onEdit }: Pr
           <div className={`mt-1 flex ${isLast ? "" : "opacity-0 transition group-hover:opacity-100 focus-within:opacity-100"}`}>
             {message.content && (
               <ActionButton label={copied ? t.copied : t.copy} onClick={() => copy(message.content)}>
-                {copied ? <Check size={15} /> : <Copy size={15} />}
+                {copied ? <Check size={19} /> : <Paper size={19} />}
               </ActionButton>
             )}
             {isLast && !streaming && (
               <ActionButton label={message.error ? t.retry : t.regenerate} onClick={onRegenerate}>
-                <RotateCcw size={15} />
+                <Sparkles size={19} />
               </ActionButton>
             )}
           </div>
