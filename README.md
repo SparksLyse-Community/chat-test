@@ -22,17 +22,34 @@ pnpm install
 pnpm dev
 ```
 
-L'app tourne sur <http://localhost:4321>. Gardez ce port : le backend `chat.php` n'accepte que cette origine en local.
+L'app tourne sur <http://localhost:4321>.
 
 ## Configuration
 
-`PUBLIC_CHAT_API_URL` indique l'endpoint de chat. Par défaut, l'app appelle `https://marvideo.fr/lyseai-api/chat.php` (dépôt [api-webhooks](https://github.com/SparksLyse-Community/api-webhooks)). Pour en changer, copiez `.env.example` vers `.env.local` et modifiez l'URL.
+- **En local (`pnpm dev`)** : le front appelle `/api`, qui est relayé côté serveur par Vite vers le Space Hugging Face (`https://electrolynx-sparkslyse-320m.hf.space`) en ajoutant le token `TOKEN-HUGGING_FACE_API_KEY` (lu depuis `.env` / `.env.local`). Le token n'est jamais exposé dans le navigateur.
+- **En production (GitHub Pages)** : `PUBLIC_CHAT_API_URL` indique l'URL du proxy (ex. votre Cloudflare Worker). S'il n'est pas défini, l'app appelle directement `https://electrolynx-sparkslyse-320m.hf.space`.
 
-L'endpoint reçoit `POST {"messages": [{"role", "content"}], "stream": true}` et répond en SSE au format OpenAI : `data: {"choices":[{"delta":{"content":"…"}}]}`, puis `data: [DONE]`. Il signale une erreur par `data: {"error":"…"}`.
+Le client utilise le protocole Gradio en 2 étapes :
+1. `POST /gradio_api/call/generate` avec `{"data": ["<prompt>", 128, 0.5, 0.9, 1.15]}` renvoie `{"event_id": "..."}`.
+2. `GET /gradio_api/call/generate/{event_id}` lit le flux SSE jusqu'à `event: complete` (réponse dans `data[0]`) ou `event: error`.
+
+## Proxy Cloudflare Worker (`worker/`)
+
+Pour garder le token Hugging Face secret tout en gardant le front sur GitHub Pages, un Worker Cloudflare prêt à déployer est fourni dans `worker/` :
+
+```sh
+cd worker
+pnpm install
+npx wrangler secret put HF_TOKEN
+npx wrangler deploy
+```
+
+Une fois déployé (ex. `https://sparkslyse-api.<compte>.workers.dev`), ajoutez la variable de dépôt GitHub **Settings > Secrets and variables > Actions > Variables** :
+- `PUBLIC_CHAT_API_URL` = l'URL de votre Worker.
 
 ## Déploiement
 
-Le workflow `.github/workflows/deploy.yml` publie l'app sur GitHub Pages à chaque push sur `main`. Dans les réglages du dépôt, réglez **Pages > Source** sur **GitHub Actions**. L'app sera servie sur `https://sparkslyse-community.github.io/chat/`, une origine déjà autorisée par `chat.php`.
+Le workflow `.github/workflows/deploy.yml` publie l'app sur GitHub Pages à chaque push sur `main`. Dans les réglages du dépôt, réglez **Pages > Source** sur **GitHub Actions**. L'app sera servie sur `https://sparkslyse-community.github.io/chat/`.
 
 ## Structure
 

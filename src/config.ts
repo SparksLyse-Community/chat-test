@@ -1,5 +1,32 @@
-export const CHAT_API_URL: string =
-  import.meta.env.PUBLIC_CHAT_API_URL ?? "https://marvideo.fr/lyseai-api/chat.php";
+const configuredApiUrl = (import.meta.env.PUBLIC_CHAT_API_URL ?? "").trim();
+
+export const CHAT_API_URL: string = (
+  configuredApiUrl ||
+  (import.meta.env.DEV ? "/api" : "https://electrolynx-sparkslyse-320m.hf.space")
+).replace(/\/+$/, "");
+
+export const GRADIO_GENERATE_PATH = "/gradio_api/call/generate";
+
+export type GenerationParams = {
+  maxNewTokens: number;
+  temperature: number;
+  topP: number;
+  repetitionPenalty: number;
+};
+
+export const GENERATION_BOUNDS = {
+  maxNewTokens: { min: 16, max: 256 },
+  temperature: { min: 0.0, max: 1.0 },
+  topP: { min: 0.1, max: 1.0 },
+  repetitionPenalty: { min: 1.0, max: 1.5 },
+} as const;
+
+export const DEFAULT_GENERATION_PARAMS: GenerationParams = {
+  maxNewTokens: 128,
+  temperature: 0.5,
+  topP: 0.9,
+  repetitionPenalty: 1.15,
+};
 
 export type ModelInfo = {
   id: string;

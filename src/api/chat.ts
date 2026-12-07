@@ -1,71 +1,234 @@
-import { CHAT_API_URL } from "../config";
+import {
+  CHAT_API_URL,
+  DEFAULT_GENERATION_PARAMS,
+  GENERATION_BOUNDS,
+  GRADIO_GENERATE_PATH,
+  type GenerationParams,
+} from "../config";
 
 export type ApiMessage = { role: "user" | "assistant" | "system"; content: string };
 
 export class ChatApiError extends Error {}
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function resolveGenerateEndpoint(baseUrl: string): string {
+  const clean = baseUrl.replace(/\/+$/, "");
+  return clean.endsWith(GRADIO_GENERATE_PATH) ? clean : `${clean}${GRADIO_GENERATE_PATH}`;
+}
+
+function normalizeParams(params?: Partial<GenerationParams>): GenerationParams {
+  const merged = { ...DEFAULT_GENERATION_PARAMS, ...params };
+  return {
+    maxNewTokens: Math.round(clamp(merged.maxNewTokens, GENERATION_BOUNDS.maxNewTokens.min, GENERATION_BOUNDS.maxNewTokens.max)),
+    temperature: clamp(merged.temperature, GENERATION_BOUNDS.temperature.min, GENERATION_BOUNDS.temperature.max),
+    topP: clamp(merged.topP, GENERATION_BOUNDS.topP.min, GENERATION_BOUNDS.topP.max),
+    repetitionPenalty: clamp(
+      merged.repetitionPenalty,
+      GENERATION_BOUNDS.repetitionPenalty.min,
+      GENERATION_BOUNDS.repetitionPenalty.max,
+    ),
+  };
+}
+
+function extractErrorMessage(rawData: string): string {
+  const trimmed = rawData.trim();
+  if (!trimmed || trimmed === "null") {
+    return "Le serveur a renvoyé une erreur lors de la génération de la réponse.";
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (typeof parsed === "string" && parsed.trim()) return parsed.trim();
+    if (parsed && typeof parsed === "object") {
+      const obj = parsed as Record<string, unknown>;
+      const title = typeof obj.title === "string" ? obj.title.trim() : "";
+      const detail =
+        (typeof obj.error === "string" && obj.error.trim()) ||
+        (typeof obj.message === "string" && obj.message.trim()) ||
+        (typeof obj.detail === "string" && obj.detail.trim()) ||
+        "";
+      if (title && detail && title.toLowerCase() !== "error" && !detail.includes(title)) {
+        return `${title} : ${detail}`;
+      }
+      if (detail) return detail;
+      if (title) return title;
+    }
+  } catch {
+    // Non-JSON error payload: return raw text below.
+  }
+
+  return trimmed;
+}
+
+function parseOutputText(rawData: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawData);
+  } catch {
+    throw new ChatApiError("Réponse JSON invalide reçue du flux Gradio.");
+  }
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new ChatApiError("Format de réponse inattendu du modèle (tableau JSON attendu).");
+  }
+
+  const first = parsed[0];
+  if (typeof first === "string") return first;
+  if (first == null) return "";
+  return String(first);
+}
+
 /**
- * Envoie l'historique à chat.php et appelle onToken pour chaque delta reçu.
- * Le serveur répond en SSE au format OpenAI : `data: {"choices":[{"delta":{"content":"…"}}]}`,
- * termine par `data: [DONE]` et signale les erreurs par `data: {"error":"…"}`.
+ * Appelle l'API Gradio en 2 étapes :
+ * 1. POST /gradio_api/call/generate avec { data: [prompt, max_new_tokens, temperature, top_p, repetition_penalty] }
+ *    -> récupère { event_id }.
+ * 2. GET /gradio_api/call/generate/{event_id} en SSE jusqu'à `event: complete` (réponse dans data[0])
+ *    ou `event: error`.
  */
 export async function streamChat(
   messages: ApiMessage[],
   onToken: (token: string) => void,
   signal?: AbortSignal,
+  params?: Partial<GenerationParams>,
 ): Promise<void> {
-  const response = await fetch(CHAT_API_URL, {
+  const prompt = [...messages].reverse().find((m) => m.role === "user")?.content.trim() ?? "";
+  if (!prompt) {
+    throw new ChatApiError("Le prompt utilisateur est vide.");
+  }
+
+  const endpoint = resolveGenerateEndpoint(CHAT_API_URL);
+  const { maxNewTokens, temperature, topP, repetitionPenalty } = normalizeParams(params);
+
+  // Étape 1 : soumission du prompt et récupération de l'event_id.
+  const initResponse = await fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ messages, stream: true }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      data: [prompt, maxNewTokens, temperature, topP, repetitionPenalty],
+    }),
     signal,
   });
 
-  if (!response.ok && !response.headers.get("content-type")?.includes("event-stream")) {
-    throw new ChatApiError(`HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  if (!initResponse.ok) {
+    const body = (await initResponse.text()).slice(0, 300).trim();
+    throw new ChatApiError(body ? `HTTP ${initResponse.status} : ${body}` : `HTTP ${initResponse.status}`);
   }
 
-  const handleData = (data: string) => {
-    if (!data || data === "[DONE]") return;
-    let json: any;
-    try {
-      json = JSON.parse(data);
-    } catch {
-      return;
-    }
-    if (json?.error) {
-      const msg = typeof json.error === "string" ? json.error : JSON.stringify(json.error);
-      throw new ChatApiError(msg);
-    }
-    const choice = json?.choices?.[0];
-    const token = choice?.delta?.content ?? choice?.message?.content ?? "";
-    if (typeof token === "string" && token) onToken(token);
-  };
-
-  if (response.headers.get("content-type")?.includes("application/json")) {
-    handleData(await response.text());
-    return;
+  let initJson: unknown;
+  try {
+    initJson = await initResponse.json();
+  } catch {
+    throw new ChatApiError("Réponse invalide lors de l'initialisation de la génération.");
   }
-  if (!response.body) throw new ChatApiError("ReadableStream non supporté par ce navigateur.");
 
-  const reader = response.body.getReader();
+  const eventId =
+    initJson && typeof initJson === "object" && typeof (initJson as { event_id?: unknown }).event_id === "string"
+      ? (initJson as { event_id: string }).event_id.trim()
+      : "";
+  if (!eventId) {
+    throw new ChatApiError("Identifiant d'événement (event_id) manquant dans la réponse du serveur.");
+  }
+
+  // Étape 2 : lecture du flux SSE jusqu'à `event: complete` ou `event: error`.
+  const streamResponse = await fetch(`${endpoint}/${encodeURIComponent(eventId)}`, {
+    method: "GET",
+    headers: { Accept: "text/event-stream" },
+    signal,
+  });
+
+  if (!streamResponse.ok) {
+    const body = (await streamResponse.text()).slice(0, 300).trim();
+    throw new ChatApiError(body ? `HTTP ${streamResponse.status} : ${body}` : `HTTP ${streamResponse.status}`);
+  }
+  if (!streamResponse.body) {
+    throw new ChatApiError("ReadableStream non supporté par ce navigateur.");
+  }
+
+  const reader = streamResponse.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
+  let emitted = "";
+  let completed = false;
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
-    let sep: number;
-    while ((sep = buffer.indexOf("\n\n")) !== -1) {
-      const event = buffer.slice(0, sep);
-      buffer = buffer.slice(sep + 2);
-      for (const line of event.split("\n")) {
-        if (line.startsWith("data:")) handleData(line.slice(5).trim());
+  const emitText = (fullText: string) => {
+    if (fullText.startsWith(emitted)) {
+      const delta = fullText.slice(emitted.length);
+      if (delta) onToken(delta);
+    } else if (fullText) {
+      onToken(fullText);
+    }
+    emitted = fullText;
+  };
+
+  const processEventBlock = (block: string): boolean => {
+    let eventName = "";
+    const dataLines: string[] = [];
+
+    for (const rawLine of block.split("\n")) {
+      if (!rawLine || rawLine.startsWith(":")) continue;
+      if (rawLine.startsWith("event:")) {
+        eventName = rawLine.slice(6).trim();
+      } else if (rawLine.startsWith("data:")) {
+        dataLines.push(rawLine.slice(5).replace(/^ /, ""));
       }
     }
+
+    const data = dataLines.join("\n").trim();
+    if (!eventName && !data) return false;
+
+    if (eventName === "error") {
+      throw new ChatApiError(extractErrorMessage(data));
+    }
+
+    if (eventName === "generating" && data) {
+      const text = parseOutputText(data);
+      if (text !== null) emitText(text);
+      return false;
+    }
+
+    if (eventName === "complete") {
+      const text = parseOutputText(data);
+      if (text !== null) emitText(text);
+      completed = true;
+      return true;
+    }
+
+    return false;
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      buffer = buffer.replace(/\r\n/g, "\n").replace(/\r(?!$)/g, "\n");
+
+      let sep: number;
+      while ((sep = buffer.indexOf("\n\n")) !== -1) {
+        const block = buffer.slice(0, sep);
+        buffer = buffer.slice(sep + 2);
+        if (processEventBlock(block)) {
+          await reader.cancel().catch(() => {});
+          return;
+        }
+      }
+    }
+
+    buffer += decoder.decode();
+    buffer = buffer.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    for (const block of buffer.split("\n\n")) {
+      if (block.trim() && processEventBlock(block)) {
+        return;
+      }
+    }
+  } finally {
+    reader.releaseLock();
   }
-  for (const line of buffer.split("\n")) {
-    if (line.startsWith("data:")) handleData(line.slice(5).trim());
+
+  if (!completed) {
+    throw new ChatApiError("Connexion SSE interrompue avant la réception de la réponse complète.");
   }
 }

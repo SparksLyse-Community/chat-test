@@ -1,5 +1,9 @@
 node_modules
 dist
+.env
 .env.local
 *.tsbuildinfo
 .astro
+worker/.dev.vars
+worker/.wrangler
+worker/node_modules

@@ -28,6 +28,7 @@ jobs:
       - run: pnpm build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          PUBLIC_CHAT_API_URL: ${{ vars.PUBLIC_CHAT_API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
